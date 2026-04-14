@@ -8,37 +8,10 @@ class LilAgentsController {
     private var lastDebugLog: CFTimeInterval = 0
     private static let onboardingKey = "hasCompletedOnboarding"
 
-    /// All available character configs. To add a new character, drop a .mov or .mp4 file
-    /// in Resources and add an entry here. Characters without video files are skipped at runtime.
-    static let characterConfigs: [(videoName: String, displayName: String, color: NSColor, accelStart: CFTimeInterval, fullSpeedStart: CFTimeInterval, decelStart: CFTimeInterval, walkStop: CFTimeInterval, walkRange: ClosedRange<CGFloat>, yOffset: CGFloat, flipXOffset: CGFloat, chromaKey: Bool, agentName: String?, scale: CGFloat)] = [
-        // Clawrence — Chief Strategy Officer (Orchestration, QA, Finance) — black/gray
-        ("walk-businessman-01", "Clawrence",
-         NSColor(red: 0.2, green: 0.2, blue: 0.2, alpha: 1.0),
-         2.0, 2.5, 8.0, 8.5, 0.4...0.65, 10, 0, true, "clawrence", 1.0),
-        // Minuel — Chief Support Officer (Support, Admin, Operations) — blue
-        ("walk-minuel-01", "Minuel",
-         NSColor(red: 0.2, green: 0.45, blue: 0.85, alpha: 1.0),
-         2.0, 2.5, 8.0, 8.5, 0.4...0.65, 10, 0, true, "minuel", 1.0),
-        // Clawrice — Chief Intelligence Officer (Research, Data, Analytics) — purple
-        ("walk-clawrice-01", "Clawrice",
-         NSColor(red: 0.55, green: 0.25, blue: 0.65, alpha: 1.0),
-         2.0, 2.5, 8.0, 8.5, 0.4...0.65, 10, 0, true, "clawrice", 1.0),
-        // MacGyver — Chief Technology Officer (Engineering, IT, DevOps) — green
-        ("walk-macgyver-01", "MacGyver",
-         NSColor(red: 0.15, green: 0.6, blue: 0.35, alpha: 1.0),
-         2.0, 2.5, 8.0, 8.5, 0.4...0.65, 10, 0, true, "macgyver", 1.0),
-        // Clawdia — Chief Marketing Officer (Marketing, Sales, Outreach) — pink
-        ("walk-clawdia-01", "Clawdia",
-         NSColor(red: 0.85, green: 0.25, blue: 0.55, alpha: 1.0),
-         2.0, 2.5, 8.0, 8.5, 0.4...0.65, 16, 0, true, "clawdia", 0.92),
-        // Jensen — Chief Security Officer (Security, Auditing, Accountability) — orange
-        ("walk-jensen-01", "Jensen",
-         NSColor(red: 0.9, green: 0.55, blue: 0.15, alpha: 1.0),
-         2.0, 2.5, 8.0, 8.5, 0.4...0.65, 17, 0, true, "jensen", 1.0),
-    ]
-
     private func debugLog(_ msg: String) {
-        let logPath = NSHomeDirectory() + "/Desktop/lilagents-debug.log"
+        let logDir = NSHomeDirectory() + "/.lilagents/logs"
+        let logPath = logDir + "/debug.log"
+        try? FileManager.default.createDirectory(atPath: logDir, withIntermediateDirectories: true)
         let line = "\(msg)\n"
         if let data = line.data(using: .utf8) {
             if FileManager.default.fileExists(atPath: logPath) {
@@ -54,8 +27,9 @@ class LilAgentsController {
     }
 
     func start() {
-        debugLog("start() called with \(Self.characterConfigs.count) configs")
-        for (i, config) in Self.characterConfigs.enumerated() {
+        let configs = ConfigManager.shared.load().filter(\.active)
+        debugLog("start() called with \(configs.count) active configs")
+        for (i, config) in configs.enumerated() {
             // Only add if the video file actually exists in the bundle (.mov or .mp4)
             guard Bundle.main.url(forResource: config.videoName, withExtension: "mov") != nil
                || Bundle.main.url(forResource: config.videoName, withExtension: "mp4") != nil else {
@@ -64,49 +38,32 @@ class LilAgentsController {
 
             let char = WalkerCharacter(videoName: config.videoName)
             char.displayName = config.displayName
-            char.accelStart = config.accelStart
-            char.fullSpeedStart = config.fullSpeedStart
-            char.decelStart = config.decelStart
-            char.walkStop = config.walkStop
-            char.walkAmountRange = config.walkRange
-            char.yOffset = config.yOffset
-            char.flipXOffset = config.flipXOffset
-            char.characterColor = config.color
-            char.useChromaKey = config.chromaKey
-            char.agentName = config.agentName
-            char.displayScale = config.scale
+            char.accelStart = 2.0
+            char.fullSpeedStart = 2.5
+            char.decelStart = 8.0
+            char.walkStop = 8.5
+            char.walkAmountRange = 0.4...0.65
+            char.yOffset = 10
+            char.flipXOffset = 0
+            char.characterColor = config.nsColor
+            char.useChromaKey = true
+            char.agentName = config.id
+            char.displayScale = 1.0
 
-            // Agent title abbreviations and per-agent sounds
-            switch config.agentName {
-            case "clawrence": char.agentTitle = "CSO";   char.assignedSoundIndex = 0
-            case "minuel":    char.agentTitle = "CSptO";  char.assignedSoundIndex = 1
-            case "clawrice":  char.agentTitle = "CIO";   char.assignedSoundIndex = 2
-            case "macgyver":  char.agentTitle = "CTO";   char.assignedSoundIndex = 3
-            case "clawdia":   char.agentTitle = "CMO";   char.assignedSoundIndex = 4
-            case "jensen":    char.agentTitle = "CSecO";  char.assignedSoundIndex = 5
-            default: break
-            }
+            // Generic thinking/completion phrases
+            char.customThinkingPhrases = [
+                "thinking...", "working...", "analyzing...", "processing...",
+                "researching...", "building...", "checking...", "almost there..."
+            ]
+            char.customCompletionPhrases = [
+                "done!", "finished.", "ready.", "complete.", "all set.", "here you go."
+            ]
 
-            // Per-character thinking/completion phrases and theme
-            Self.applyPersonality(to: char)
-
-            // Working animation video (sit down + laptop)
-            switch config.agentName {
-            case "minuel":    char.workingVideoName = "minuel-working"
-            case "clawrence": char.workingVideoName = "clawrence-working"
-            case "macgyver":  char.workingVideoName = "macgyver-working"
-            case "jensen":    char.workingVideoName = "jensen-working"
-            case "clawrice":
-                char.workingVideoName = "clawrice-working"
-                char.workingLoopDuration = 4.0
-            case "clawdia":
-                char.workingVideoName = "clawdia-working"
-                char.workingLoopDuration = 4.0
-            default: break
-            }
+            // Working animation video from config
+            char.workingVideoName = config.workingVideoName
 
             // Spread initial positions evenly
-            let total = CGFloat(Self.characterConfigs.count)
+            let total = CGFloat(configs.count)
             char.positionProgress = (CGFloat(i) + 0.5) / total
 
             // Stagger pause times so they don't all start at once
@@ -121,14 +78,13 @@ class LilAgentsController {
 
         // Register all agents with the group chat coordinator
         for char in characters {
-            if let name = char.agentName {
-                GroupChatCoordinator.shared.register(
-                    name: name,
-                    displayName: char.displayName,
-                    color: char.characterColor,
-                    character: char
-                )
-            }
+            let name = char.agentName ?? char.displayName
+            GroupChatCoordinator.shared.register(
+                name: name,
+                displayName: char.displayName,
+                color: char.characterColor,
+                character: char
+            )
         }
 
         setupDebugLine()
@@ -174,291 +130,6 @@ class LilAgentsController {
             return nil // consume the event
         }
     }
-
-    // MARK: - Per-Agent Personality
-
-    private static func applyPersonality(to char: WalkerCharacter) {
-        switch char.agentName {
-        case "clawrence":
-            char.customThinkingPhrases = [
-                "delegating...", "reviewing...", "checking the pipeline...",
-                "running QA...", "crunching numbers...", "strategizing...",
-                "coordinating...", "assessing ROI...", "prioritizing...",
-                "orchestrating...", "evaluating...", "aligning the team..."
-            ]
-            char.customCompletionPhrases = [
-                "approved.", "ship it.", "pipeline clear.", "QA passed.",
-                "numbers check out.", "team aligned.", "green light."
-            ]
-            char.themeOverride = Self.themeClawrence
-
-        case "minuel":
-            char.customThinkingPhrases = [
-                "filing...", "organizing...", "checking SLAs...",
-                "drafting SOP...", "routing ticket...", "documenting...",
-                "scheduling...", "triaging...", "updating records...",
-                "generating report...", "tracking vendor...", "on hold..."
-            ]
-            char.customCompletionPhrases = [
-                "filed!", "documented.", "SLA met.", "ticket resolved.",
-                "report ready.", "all organized.", "ops smooth."
-            ]
-            char.themeOverride = Self.themeMinuel
-
-        case "clawrice":
-            char.customThinkingPhrases = [
-                "researching...", "analyzing data...", "cross-referencing...",
-                "triangulating sources...", "running regression...", "mining...",
-                "detecting patterns...", "validating hypothesis...", "querying...",
-                "scoring confidence...", "building model...", "deep diving..."
-            ]
-            char.customCompletionPhrases = [
-                "findings ready.", "data verified.", "high confidence.",
-                "pattern confirmed.", "report compiled.", "intelligence delivered."
-            ]
-            char.themeOverride = Self.themeClawrice
-
-        case "macgyver":
-            char.customThinkingPhrases = [
-                "compiling...", "debugging...", "refactoring...",
-                "deploying...", "running tests...", "optimizing...",
-                "scaling...", "patching...", "migrating...",
-                "building...", "pushing...", "benchmarking..."
-            ]
-            char.customCompletionPhrases = [
-                "deployed.", "tests pass.", "build green.", "shipped!",
-                "merged.", "zero errors.", "optimized."
-            ]
-            char.themeOverride = Self.themeMacGyver
-
-        case "clawdia":
-            char.customThinkingPhrases = [
-                "drafting copy...", "A/B testing...", "optimizing hooks...",
-                "crafting pitch...", "segmenting audience...", "designing campaign...",
-                "writing sequence...", "scoring leads...", "brainstorming...",
-                "analyzing funnel...", "boosting reach...", "engaging..."
-            ]
-            char.customCompletionPhrases = [
-                "copy ready!", "campaign live.", "pitch polished.",
-                "content shipped.", "leads flowing.", "engagement up!"
-            ]
-            char.themeOverride = Self.themeClawdia
-
-        case "jensen":
-            char.customThinkingPhrases = [
-                "auditing...", "something's off...", "checking receipts...",
-                "verifying claims...", "scanning for vulns...", "reviewing evidence...",
-                "cross-checking...", "trust but verify...", "flagging...",
-                "running compliance...", "inspecting...", "sniffing around..."
-            ]
-            char.customCompletionPhrases = [
-                "audit complete.", "flagged.", "violation found.", "all clear.",
-                "evidence logged.", "reported to Clawrence.", "clean pass."
-            ]
-            char.themeOverride = Self.themeJensen
-
-        default:
-            break
-        }
-    }
-
-    // MARK: - Per-Agent Themes (Light Mode)
-
-    private static let defaultFont = NSFont.systemFont(ofSize: 13, weight: .regular)
-    private static let defaultFontBold = NSFont.systemFont(ofSize: 13, weight: .semibold)
-    private static let defaultTitleFont = NSFont.systemFont(ofSize: 11, weight: .bold)
-
-    // Clawrence — clean white with subtle gray accents
-    private static let themeClawrence = PopoverTheme(
-        name: "Clawrence",
-        popoverBg: NSColor.white.withAlphaComponent(0.99),
-        popoverBorder: NSColor(white: 0.82, alpha: 0.4),
-        popoverBorderWidth: 1,
-        popoverCornerRadius: 14,
-        titleBarBg: NSColor(white: 0.98, alpha: 1.0),
-        titleText: NSColor(white: 0.2, alpha: 1.0),
-        titleFont: defaultTitleFont,
-        titleFormat: .uppercase,
-        separatorColor: NSColor(white: 0.9, alpha: 0.5),
-        font: defaultFont,
-        fontBold: defaultFontBold,
-        textPrimary: NSColor(white: 0.12, alpha: 1.0),
-        textDim: NSColor(white: 0.5, alpha: 1.0),
-        accentColor: NSColor(red: 0.35, green: 0.37, blue: 0.45, alpha: 1.0),
-        errorColor: NSColor(red: 0.85, green: 0.2, blue: 0.15, alpha: 1.0),
-        successColor: NSColor(red: 0.2, green: 0.65, blue: 0.35, alpha: 1.0),
-        inputBg: NSColor(white: 0.96, alpha: 1.0),
-        inputCornerRadius: 18,
-        bubbleBg: NSColor(white: 0.97, alpha: 0.98),
-        bubbleBorder: NSColor(white: 0.82, alpha: 0.35),
-        bubbleText: NSColor(white: 0.3, alpha: 1.0),
-        bubbleCompletionBorder: NSColor(red: 0.2, green: 0.75, blue: 0.35, alpha: 0.5),
-        bubbleCompletionText: NSColor(red: 0.15, green: 0.6, blue: 0.25, alpha: 1.0),
-        bubbleFont: .systemFont(ofSize: 10, weight: .medium),
-        bubbleCornerRadius: 12,
-        sidebarBg: PopoverTheme.defaultSidebarBg, sidebarIconColor: PopoverTheme.defaultSidebarIcon,
-        sidebarActiveTint: PopoverTheme.defaultSidebarActive, rightSidebarBg: PopoverTheme.defaultRightSidebarBg
-    )
-
-    // Minuel — clean white with light blue accents
-    private static let themeMinuel = PopoverTheme(
-        name: "Minuel",
-        popoverBg: NSColor.white.withAlphaComponent(0.99),
-        popoverBorder: NSColor(red: 0.4, green: 0.6, blue: 0.9, alpha: 0.3),
-        popoverBorderWidth: 1,
-        popoverCornerRadius: 14,
-        titleBarBg: NSColor(white: 0.98, alpha: 1.0),
-        titleText: NSColor(red: 0.2, green: 0.45, blue: 0.85, alpha: 1.0),
-        titleFont: defaultTitleFont,
-        titleFormat: .uppercase,
-        separatorColor: NSColor(red: 0.4, green: 0.6, blue: 0.9, alpha: 0.15),
-        font: defaultFont,
-        fontBold: defaultFontBold,
-        textPrimary: NSColor(white: 0.12, alpha: 1.0),
-        textDim: NSColor(white: 0.5, alpha: 1.0),
-        accentColor: NSColor(red: 0.2, green: 0.45, blue: 0.85, alpha: 1.0),
-        errorColor: NSColor(red: 0.85, green: 0.2, blue: 0.15, alpha: 1.0),
-        successColor: NSColor(red: 0.2, green: 0.65, blue: 0.35, alpha: 1.0),
-        inputBg: NSColor(red: 0.96, green: 0.97, blue: 0.99, alpha: 1.0),
-        inputCornerRadius: 18,
-        bubbleBg: NSColor(red: 0.95, green: 0.97, blue: 1.0, alpha: 0.98),
-        bubbleBorder: NSColor(red: 0.4, green: 0.6, blue: 0.9, alpha: 0.25),
-        bubbleText: NSColor(white: 0.3, alpha: 1.0),
-        bubbleCompletionBorder: NSColor(red: 0.2, green: 0.75, blue: 0.35, alpha: 0.5),
-        bubbleCompletionText: NSColor(red: 0.15, green: 0.6, blue: 0.25, alpha: 1.0),
-        bubbleFont: .systemFont(ofSize: 10, weight: .medium),
-        bubbleCornerRadius: 12,
-        sidebarBg: PopoverTheme.defaultSidebarBg, sidebarIconColor: PopoverTheme.defaultSidebarIcon,
-        sidebarActiveTint: PopoverTheme.defaultSidebarActive, rightSidebarBg: PopoverTheme.defaultRightSidebarBg
-    )
-
-    // Clawrice — clean white with light purple accents
-    private static let themeClawrice = PopoverTheme(
-        name: "Clawrice",
-        popoverBg: NSColor.white.withAlphaComponent(0.99),
-        popoverBorder: NSColor(red: 0.6, green: 0.45, blue: 0.85, alpha: 0.3),
-        popoverBorderWidth: 1,
-        popoverCornerRadius: 14,
-        titleBarBg: NSColor(white: 0.98, alpha: 1.0),
-        titleText: NSColor(red: 0.5, green: 0.3, blue: 0.75, alpha: 1.0),
-        titleFont: defaultTitleFont,
-        titleFormat: .uppercase,
-        separatorColor: NSColor(red: 0.6, green: 0.45, blue: 0.85, alpha: 0.15),
-        font: defaultFont,
-        fontBold: defaultFontBold,
-        textPrimary: NSColor(white: 0.12, alpha: 1.0),
-        textDim: NSColor(white: 0.5, alpha: 1.0),
-        accentColor: NSColor(red: 0.55, green: 0.3, blue: 0.78, alpha: 1.0),
-        errorColor: NSColor(red: 0.85, green: 0.2, blue: 0.15, alpha: 1.0),
-        successColor: NSColor(red: 0.2, green: 0.65, blue: 0.35, alpha: 1.0),
-        inputBg: NSColor(red: 0.97, green: 0.96, blue: 0.99, alpha: 1.0),
-        inputCornerRadius: 18,
-        bubbleBg: NSColor(red: 0.97, green: 0.96, blue: 1.0, alpha: 0.98),
-        bubbleBorder: NSColor(red: 0.6, green: 0.45, blue: 0.85, alpha: 0.25),
-        bubbleText: NSColor(white: 0.3, alpha: 1.0),
-        bubbleCompletionBorder: NSColor(red: 0.2, green: 0.75, blue: 0.35, alpha: 0.5),
-        bubbleCompletionText: NSColor(red: 0.15, green: 0.6, blue: 0.25, alpha: 1.0),
-        bubbleFont: .systemFont(ofSize: 10, weight: .medium),
-        bubbleCornerRadius: 12,
-        sidebarBg: PopoverTheme.defaultSidebarBg, sidebarIconColor: PopoverTheme.defaultSidebarIcon,
-        sidebarActiveTint: PopoverTheme.defaultSidebarActive, rightSidebarBg: PopoverTheme.defaultRightSidebarBg
-    )
-
-    // MacGyver — clean white with light green accents
-    private static let themeMacGyver = PopoverTheme(
-        name: "MacGyver",
-        popoverBg: NSColor.white.withAlphaComponent(0.99),
-        popoverBorder: NSColor(red: 0.25, green: 0.7, blue: 0.45, alpha: 0.3),
-        popoverBorderWidth: 1,
-        popoverCornerRadius: 14,
-        titleBarBg: NSColor(white: 0.98, alpha: 1.0),
-        titleText: NSColor(red: 0.15, green: 0.55, blue: 0.3, alpha: 1.0),
-        titleFont: defaultTitleFont,
-        titleFormat: .uppercase,
-        separatorColor: NSColor(red: 0.25, green: 0.7, blue: 0.45, alpha: 0.15),
-        font: defaultFont,
-        fontBold: defaultFontBold,
-        textPrimary: NSColor(white: 0.12, alpha: 1.0),
-        textDim: NSColor(white: 0.5, alpha: 1.0),
-        accentColor: NSColor(red: 0.15, green: 0.6, blue: 0.35, alpha: 1.0),
-        errorColor: NSColor(red: 0.85, green: 0.2, blue: 0.15, alpha: 1.0),
-        successColor: NSColor(red: 0.15, green: 0.65, blue: 0.3, alpha: 1.0),
-        inputBg: NSColor(red: 0.96, green: 0.99, blue: 0.97, alpha: 1.0),
-        inputCornerRadius: 18,
-        bubbleBg: NSColor(red: 0.96, green: 0.99, blue: 0.97, alpha: 0.98),
-        bubbleBorder: NSColor(red: 0.25, green: 0.7, blue: 0.45, alpha: 0.25),
-        bubbleText: NSColor(white: 0.3, alpha: 1.0),
-        bubbleCompletionBorder: NSColor(red: 0.15, green: 0.7, blue: 0.3, alpha: 0.5),
-        bubbleCompletionText: NSColor(red: 0.1, green: 0.55, blue: 0.25, alpha: 1.0),
-        bubbleFont: .systemFont(ofSize: 10, weight: .medium),
-        bubbleCornerRadius: 12,
-        sidebarBg: PopoverTheme.defaultSidebarBg, sidebarIconColor: PopoverTheme.defaultSidebarIcon,
-        sidebarActiveTint: PopoverTheme.defaultSidebarActive, rightSidebarBg: PopoverTheme.defaultRightSidebarBg
-    )
-
-    // Clawdia — clean white with light pink accents
-    private static let themeClawdia = PopoverTheme(
-        name: "Clawdia",
-        popoverBg: NSColor.white.withAlphaComponent(0.99),
-        popoverBorder: NSColor(red: 0.9, green: 0.4, blue: 0.55, alpha: 0.3),
-        popoverBorderWidth: 1,
-        popoverCornerRadius: 14,
-        titleBarBg: NSColor(white: 0.98, alpha: 1.0),
-        titleText: NSColor(red: 0.8, green: 0.25, blue: 0.45, alpha: 1.0),
-        titleFont: defaultTitleFont,
-        titleFormat: .uppercase,
-        separatorColor: NSColor(red: 0.9, green: 0.4, blue: 0.55, alpha: 0.15),
-        font: defaultFont,
-        fontBold: defaultFontBold,
-        textPrimary: NSColor(white: 0.12, alpha: 1.0),
-        textDim: NSColor(white: 0.5, alpha: 1.0),
-        accentColor: NSColor(red: 0.85, green: 0.25, blue: 0.5, alpha: 1.0),
-        errorColor: NSColor(red: 0.85, green: 0.2, blue: 0.15, alpha: 1.0),
-        successColor: NSColor(red: 0.2, green: 0.65, blue: 0.35, alpha: 1.0),
-        inputBg: NSColor(red: 0.99, green: 0.96, blue: 0.97, alpha: 1.0),
-        inputCornerRadius: 18,
-        bubbleBg: NSColor(red: 1.0, green: 0.96, blue: 0.98, alpha: 0.98),
-        bubbleBorder: NSColor(red: 0.9, green: 0.4, blue: 0.55, alpha: 0.25),
-        bubbleText: NSColor(white: 0.3, alpha: 1.0),
-        bubbleCompletionBorder: NSColor(red: 0.2, green: 0.75, blue: 0.35, alpha: 0.5),
-        bubbleCompletionText: NSColor(red: 0.15, green: 0.6, blue: 0.25, alpha: 1.0),
-        bubbleFont: .systemFont(ofSize: 10, weight: .medium),
-        bubbleCornerRadius: 12,
-        sidebarBg: PopoverTheme.defaultSidebarBg, sidebarIconColor: PopoverTheme.defaultSidebarIcon,
-        sidebarActiveTint: PopoverTheme.defaultSidebarActive, rightSidebarBg: PopoverTheme.defaultRightSidebarBg
-    )
-
-    // Jensen — clean white with light orange accents
-    private static let themeJensen = PopoverTheme(
-        name: "Jensen",
-        popoverBg: NSColor.white.withAlphaComponent(0.99),
-        popoverBorder: NSColor(red: 0.9, green: 0.6, blue: 0.25, alpha: 0.3),
-        popoverBorderWidth: 1,
-        popoverCornerRadius: 14,
-        titleBarBg: NSColor(white: 0.98, alpha: 1.0),
-        titleText: NSColor(red: 0.85, green: 0.5, blue: 0.12, alpha: 1.0),
-        titleFont: defaultTitleFont,
-        titleFormat: .uppercase,
-        separatorColor: NSColor(red: 0.9, green: 0.6, blue: 0.25, alpha: 0.15),
-        font: defaultFont,
-        fontBold: defaultFontBold,
-        textPrimary: NSColor(white: 0.12, alpha: 1.0),
-        textDim: NSColor(white: 0.5, alpha: 1.0),
-        accentColor: NSColor(red: 0.9, green: 0.55, blue: 0.15, alpha: 1.0),
-        errorColor: NSColor(red: 0.85, green: 0.2, blue: 0.15, alpha: 1.0),
-        successColor: NSColor(red: 0.2, green: 0.65, blue: 0.35, alpha: 1.0),
-        inputBg: NSColor(red: 0.99, green: 0.97, blue: 0.95, alpha: 1.0),
-        inputCornerRadius: 18,
-        bubbleBg: NSColor(red: 1.0, green: 0.98, blue: 0.95, alpha: 0.98),
-        bubbleBorder: NSColor(red: 0.9, green: 0.6, blue: 0.25, alpha: 0.25),
-        bubbleText: NSColor(white: 0.3, alpha: 1.0),
-        bubbleCompletionBorder: NSColor(red: 0.2, green: 0.75, blue: 0.35, alpha: 0.5),
-        bubbleCompletionText: NSColor(red: 0.15, green: 0.6, blue: 0.25, alpha: 1.0),
-        bubbleFont: .systemFont(ofSize: 10, weight: .medium),
-        bubbleCornerRadius: 12,
-        sidebarBg: PopoverTheme.defaultSidebarBg, sidebarIconColor: PopoverTheme.defaultSidebarIcon,
-        sidebarActiveTint: PopoverTheme.defaultSidebarActive, rightSidebarBg: PopoverTheme.defaultRightSidebarBg
-    )
 
     // MARK: - Debug
 
@@ -606,7 +277,9 @@ class LilAgentsController {
             }
             let snapshot = lines
             DispatchQueue.global(qos: .utility).async {
-                let logPath = NSHomeDirectory() + "/Desktop/lilagents-debug.log"
+                let logDir = NSHomeDirectory() + "/.lilagents/logs"
+                try? FileManager.default.createDirectory(atPath: logDir, withIntermediateDirectories: true)
+                let logPath = logDir + "/debug.log"
                 // Rotate if > 1MB
                 if let attrs = try? FileManager.default.attributesOfItem(atPath: logPath),
                    let size = attrs[.size] as? Int, size > 1_000_000 {
