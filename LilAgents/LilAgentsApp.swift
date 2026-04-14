@@ -13,9 +13,26 @@ struct LilAgentsApp: App {
 class AppDelegate: NSObject, NSApplicationDelegate {
     var controller: LilAgentsController?
     var statusItem: NSStatusItem?
+    var wizardController: SetupWizardController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+
+        if ConfigManager.shared.needsSetup {
+            NSApp.setActivationPolicy(.regular)
+            wizardController = SetupWizardController()
+            wizardController?.onComplete = { [weak self] in
+                NSApp.setActivationPolicy(.accessory)
+                self?.wizardController = nil
+                self?.launchApp()
+            }
+            wizardController?.show()
+        } else {
+            launchApp()
+        }
+    }
+
+    private func launchApp() {
         controller = LilAgentsController()
         controller?.start()
         setupMenuBar()
@@ -63,6 +80,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let soundItem = NSMenuItem(title: "Sounds", action: #selector(toggleSounds(_:)), keyEquivalent: "")
         soundItem.state = WalkerCharacter.soundsEnabled ? .on : .off
         menu.addItem(soundItem)
+
+        let settingsItem = NSMenuItem(title: "Agent Settings", action: #selector(openAgentSettings), keyEquivalent: ",")
+        menu.addItem(settingsItem)
 
         // Provider submenu
         let providerItem = NSMenuItem(title: "Provider", action: #selector(submenuPlaceholder), keyEquivalent: "")
@@ -181,6 +201,19 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func openTaskBoard() {
         TaskBoardWindow.shared.toggle()
+    }
+
+    @objc func openAgentSettings() {
+        wizardController = SetupWizardController()
+        wizardController?.onComplete = { [weak self] in
+            self?.wizardController = nil
+            self?.controller?.characters.forEach { $0.session?.terminate() }
+            self?.controller?.characters.forEach { $0.window?.orderOut(nil) }
+            self?.controller?.characters.removeAll()
+            self?.controller?.start()
+        }
+        NSApp.setActivationPolicy(.regular)
+        wizardController?.show()
     }
 
     @objc func submenuPlaceholder() {
