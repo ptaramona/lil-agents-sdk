@@ -40,6 +40,15 @@ lil agents runs entirely on your Mac and sends no personal data anywhere.
 - **No accounts.** No login, no user database, no analytics in the app.
 - **Updates.** lil agents uses Sparkle to check for updates, which sends your app version and macOS version. Nothing else.
 
+## Security Note
+
+When agents run CLI tools (Claude Code, Codex, Copilot), the app passes permissive flags
+to enable autonomous operation (e.g., `--dangerously-skip-permissions` for Claude Code).
+This means agents can read/write files and execute commands without per-action confirmation.
+
+Review each provider's documentation to understand what these flags allow before using
+the app on sensitive codebases.
+
 ## license
 
 MIT License. See [LICENSE](LICENSE) for details.

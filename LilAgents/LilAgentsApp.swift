@@ -26,7 +26,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.wizardController = nil
                 self?.launchApp()
             }
-            wizardController?.show()
+            wizardController?.show(isFirstRun: true)
         } else {
             launchApp()
         }
@@ -206,6 +206,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func openAgentSettings() {
         wizardController = SetupWizardController()
         wizardController?.onComplete = { [weak self] in
+            NSApp.setActivationPolicy(.accessory)
             self?.wizardController = nil
             self?.controller?.characters.forEach { $0.session?.terminate() }
             self?.controller?.characters.forEach { $0.window?.orderOut(nil) }

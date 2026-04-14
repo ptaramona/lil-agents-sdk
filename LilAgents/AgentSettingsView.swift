@@ -714,7 +714,7 @@ class AgentSettingsView: NSView {
         if let ws = fullSettings["workspace"] as? String, !ws.isEmpty {
             return ws + "/CLAUDE.md"
         }
-        return NSHomeDirectory() + "/Desktop/lil-agents/CLAUDE.md"
+        return Bundle.main.bundlePath.components(separatedBy: "/").dropLast().joined(separator: "/") + "/CLAUDE.md"
     }
 
     @objc private func saveClaudeMd(_ sender: NSButton) {

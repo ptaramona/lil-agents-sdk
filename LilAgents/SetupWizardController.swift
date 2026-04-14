@@ -5,7 +5,7 @@ class SetupWizardController {
     private var window: NSWindow?
     var onComplete: (() -> Void)?
 
-    func show() {
+    func show(isFirstRun: Bool = false) {
         let wizard = SetupWizardView(onSave: { [weak self] agents in
             ConfigManager.shared.save(agents)
             self?.window?.close()
@@ -15,7 +15,7 @@ class SetupWizardController {
         let hostingView = NSHostingView(rootView: wizard)
         let w = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 720, height: 600),
-            styleMask: [.titled, .closable],
+            styleMask: isFirstRun ? [.titled] : [.titled, .closable],
             backing: .buffered,
             defer: false
         )
