@@ -155,7 +155,19 @@ class AgentGitView: NSView {
         ])
     }
 
-    private static let ghUser = "ptaramona"
+    private static var ghUser: String = {
+        let pipe = Pipe()
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        process.arguments = ["bash", "-c", "gh auth status 2>&1 | grep 'Logged in' | sed 's/.*as //' | sed 's/ .*//'"]
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        try? process.run()
+        process.waitUntilExit()
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        let user = (String(data: data, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return user.isEmpty ? "unknown" : user
+    }()
 
     // MARK: - Data Loading
 
@@ -608,7 +620,7 @@ class AgentGitView: NSView {
     }
 
     @objc private func openGitHub() {
-        NSWorkspace.shared.open(URL(string: "https://github.com/ptaramona?tab=repositories")!)
+        NSWorkspace.shared.open(URL(string: "https://github.com/\(Self.ghUser)?tab=repositories")!)
     }
 
     // MARK: - Commits Tab
