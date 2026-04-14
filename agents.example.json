@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "agents": [
+    {
+      "id": "agent-1",
+      "displayName": "Atlas",
+      "color": "#333333",
+      "provider": "claude",
+      "videoName": "walk-businessman-01",
+      "workingVideoName": "clawrence-working",
+      "active": true
+    },
+    {
+      "id": "agent-2",
+      "displayName": "Nova",
+      "color": "#3373D9",
+      "provider": "claude",
+      "videoName": "walk-minuel-01",
+      "workingVideoName": "minuel-working",
+      "active": true
+    },
+    {
+      "id": "agent-3",
+      "displayName": "Cipher",
+      "color": "#8C40A6",
+      "provider": "codex",
+      "videoName": "walk-clawrice-01",
+      "workingVideoName": "clawrice-working",
+      "active": true
+    },
+    {
+      "id": "agent-4",
+      "displayName": "Forge",
+      "color": "#269959",
+      "provider": "claude",
+      "videoName": "walk-macgyver-01",
+      "workingVideoName": "macgyver-working",
+      "active": true
+    },
+    {
+      "id": "agent-5",
+      "displayName": "Echo",
+      "color": "#D94090",
+      "provider": "copilot",
+      "videoName": "walk-clawdia-01",
+      "workingVideoName": "clawdia-working",
+      "active": false
+    },
+    {
+      "id": "agent-6",
+      "displayName": "Sentinel",
+      "color": "#E68C26",
+      "provider": "claude",
+      "videoName": "walk-jensen-01",
+      "workingVideoName": "jensen-working",
+      "active": true
+    }
+  ]
+}
